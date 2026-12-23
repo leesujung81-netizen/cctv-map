@@ -47,16 +47,41 @@ u.old{background:#b42318}
 .note{font-size:14px;color:#4b5d66;margin:8px 0;word-break:keep-all}
 .err{color:#b42318;font-size:14px;margin:8px 0 0}
 #list button{display:block;width:100%;min-height:48px;text-align:left;border:0;border-top:1px solid #e3e9ec;background:none;padding:8px 2px}
+#plan label{display:block;margin-top:10px;font-weight:700}
+#plan input{width:100%;height:50px;border:1px solid #9fb0b8;border-radius:8px;padding:0 12px;margin-top:4px;font-weight:400}
+.picks{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}.picks button{height:44px;padding:0 14px;border:0;border-radius:22px;background:#e8eef1}
+.pick{margin:12px 0 0}.pick button{display:block;width:100%;min-height:48px;text-align:left;border:0;border-top:1px solid #e3e9ec;background:none;padding:8px 2px}
+.pick small{display:block;color:#4b5d66}
+#road .sheet{height:94dvh;max-height:none;padding-top:0}
+#road .stick{position:sticky;top:0;z-index:2;background:#fff;padding:14px 0 10px;border-bottom:1px solid #e3e9ec}
+#road .head{margin:0}
+#road .acts{display:flex;gap:8px;margin-top:10px}#road .acts>*{height:46px;border:0;border-radius:8px;background:#e8eef1;padding:0 14px}
+#kakao{flex:1;display:flex;align-items:center;justify-content:center;background:#fee500!important;color:#191600;font-weight:700;text-decoration:none}
+.stop{padding:14px 0 4px}.stop p{margin:0 0 6px;display:flex;gap:8px;align-items:baseline}.stop p b{flex:none;color:#0f766e;font-variant-numeric:tabular-nums}
+.vid{position:relative;aspect-ratio:4/3;background:#111;border-radius:8px;overflow:hidden}
+.vid video{display:block;width:100%;height:100%;object-fit:contain;background:#111}
+.vid i{position:absolute;left:0;right:0;top:46%;text-align:center;font-style:normal;color:#dde6ea}
 @media(min-width:700px){.shade{align-items:center;justify-content:center}.sheet{max-width:560px;border-radius:14px}}
 </style></head><body>
 <form id="top"><input id="q" type="search" enterkeyhint="search" placeholder="CCTV 이름 찾기 (예: 양양)" aria-label="CCTV 이름 찾기"><button type="button" id="set" aria-label="설정">⚙</button></form>
 <div id="map"></div>
 <div id="msg" role="status">불러오는 중이에요</div>
-<div id="go"><button data-me>내 주변</button><button data-go="37.75,129.0,8">동해안 바다</button><button data-go="38.07,128.62,12">양양</button><button data-go="38.19,128.58,12">속초</button><button data-go="37.77,128.88,12">강릉</button><button data-go="37.45,127.14,12">수도권</button><button data-go="36.2,127.8,7">전국</button></div>
+<div id="go"><button data-me>내 주변</button><button id="trip">가는 길</button><button data-go="37.75,129.0,8">동해안 바다</button><button data-go="38.07,128.62,12">양양</button><button data-go="38.19,128.58,12">속초</button><button data-go="37.77,128.88,12">강릉</button><button data-go="37.45,127.14,12">수도권</button><button data-go="36.2,127.8,7">전국</button></div>
 
 <div class="shade" id="view" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vn"><div class="head"><h2 id="vn"></h2><button data-x>닫기</button></div><div id="big"></div><p class="note" id="vt"></p></div></div>
 
 <div class="shade" id="find" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fn"><div class="head"><h2 id="fn"></h2><button data-x>닫기</button></div><div id="list"></div></div></div>
+
+<div class="shade" id="plan" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="pn"><div class="head"><h2 id="pn">가는 길 CCTV</h2><button data-x>닫기</button></div>
+<form id="pf"><label for="from">출발</label><input id="from" enterkeyhint="next" autocomplete="off" placeholder="비워 두면 지금 내 위치">
+<label for="to">도착</label><input id="to" enterkeyhint="search" autocomplete="off" placeholder="장소 이름이나 도로명 주소">
+<div class="picks" id="quick"></div><p class="err" id="pe" hidden></p><div class="pick" id="cand"></div>
+<button class="main" id="pgo">가는 길 CCTV 보기</button></form>
+<p class="note">경로를 찾으려고 출발·도착 위치와 검색어를 공개 지도 서비스(OSRM, OpenStreetMap)로 보내요.</p></div></div>
+
+<div class="shade" id="road" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rn"><div class="stick"><div class="head"><h2 id="rn"></h2><button data-x>지도 보기</button></div>
+<div class="acts"><a id="kakao" target="_blank" rel="noopener">카카오맵으로 출발</a><button id="again">다시 찾기</button></div></div>
+<p class="note" id="rt"></p><label class="row"><span id="rall"></span><input type="checkbox" id="every"></label><div id="stops"></div></div></div>
 
 <div class="shade" id="opt" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="on"><div class="head"><h2 id="on">설정</h2><button data-x>닫기</button></div>
 <label class="row"><span>고속도로 <b style="color:#c2410c">●</b></span><input type="checkbox" id="ex" checked></label>
@@ -123,7 +148,7 @@ const HLSJS=window.Hls&&Hls.isSupported();
 function play(v,c,hooks){                            // 아이폰은 기본 재생기, 그 외는 hls.js
   let h=null, dead=false, tries=0;
   const fail=async()=>{ if(dead) return; if(tries++){hooks.fail();return}
-    try{await ensureRoad(true)}catch(e){} if(!dead) start() };        // 주소가 만료되면 새로 받아 한 번 더
+    try{await loadRoad([c.x-.02,c.y-.02,c.x+.02,c.y+.02])}catch(e){} if(!dead) start() };        // 주소가 만료되면 새로 받아 한 번 더
   const start=()=>{
     if(HLSJS){ if(h)h.destroy(); h=new Hls({maxBufferLength:8,backBufferLength:0,manifestLoadingMaxRetry:1});
       h.on(Hls.Events.MANIFEST_PARSED,()=>v.play().catch(()=>{})); h.on(Hls.Events.ERROR,(_,e)=>{if(e.fatal)fail()}); h.loadSource(c.u); h.attachMedia(v) }
@@ -168,7 +193,7 @@ function openLive(c,w){
 function closeLive(id){const o=live.get(id); o.stop(); o.m.remove(); live.delete(id)}
 function refresh(){
   drawDots(); const z=map.getZoom(), W=map.getSize().x, w=Math.round(z>=LIVE?Math.min(200,W*.44):Math.min(120,W*.3)), h=w*.75+34, pick=new Map();
-  if(!big&&!document.hidden&&z>=SEAZ){
+  if(!big&&$('road').hidden&&!document.hidden&&z>=SEAZ){
     const B=map.getBounds(), mid=map.getSize().divideBy(2), max=+$('max').value, used=[];
     const ls=shown().filter(c=>(c.t==='sea'||z>=LIVE)&&!nopic.has(c.id)&&B.contains([c.y,c.x])).map(c=>{const p=map.latLngToContainerPoint([c.y,c.x]);return{c,p,d:p.distanceTo(mid)-(live.has(c.id)?80:0)-(c.t==='sea'?150:0)+(p.y<h*.6?300:0)}}).sort((a,b)=>a.d-b.d);
     for(const {c,p} of ls){ if(pick.size>=max) break;
@@ -188,12 +213,95 @@ async function update(){ try{await ensureRoad()}catch(e){} refresh() }
 function later(){clearTimeout(timer);timer=setTimeout(update,350)}
 map.on('moveend',later);
 
+/* ---- 가는 길 ---- */
+const QUICK=[['낙산해수욕장',38.1156,128.6360],['하조대해수욕장',38.0233,128.7233],['속초해수욕장',38.1881,128.6057],['경포해변',37.8042,128.9062]];
+const NEAR=80;                                      // 경로에서 이 거리(m) 안의 CCTV만 가는 길로 본다
+let trip=null, line=null, eye=null, asked=0; const cards=new Map();
+const getj=async(u,ms=15000)=>{const a=new AbortController(), k=setTimeout(()=>a.abort(),ms); try{const r=await fetch(u,{signal:a.signal}); if(!r.ok) throw Error(r.status); return await r.json()}finally{clearTimeout(k)}};
+const say=t=>{$('pe').textContent=t||'';$('pe').hidden=!t};
+async function places(q){
+  const [n,p]=await Promise.allSettled([
+    getj('https://nominatim.openstreetmap.org/search?'+new URLSearchParams({q,format:'jsonv2',limit:4,countrycodes:'kr','accept-language':'ko'})),
+    getj('https://photon.komoot.io/api/?'+new URLSearchParams({q,limit:5,lang:'default',bbox:'124.5,33,131.9,38.7'}))]);
+  if(n.status!=='fulfilled'&&p.status!=='fulfilled') throw Error('장소 검색에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+  const l=[];
+  if(n.status==='fulfilled') for(const x of n.value){const a=x.display_name.split(', '); l.push({n:x.name||a[0],d:a.slice(1).filter(k=>k!=='대한민국'&&!/^\d+$/.test(k)).join(' '),y:+x.lat,x:+x.lon})}
+  if(p.status==='fulfilled') for(const f of p.value.features){const a=f.properties; if(a.countrycode&&a.countrycode!=='KR') continue; l.push({n:a.name||a.street||q,d:[a.state,a.county,a.city,a.district,a.street].filter((k,i,z)=>k&&z.indexOf(k)===i).join(' '),x:f.geometry.coordinates[0],y:f.geometry.coordinates[1]})}
+  const w=q.replace(/\s/g,''), hit=k=>{const m=k.n.replace(/\s/g,'');return m===w?0:m.includes(w)?1:2};
+  return l.map((k,i)=>[hit(k),i,k]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(k=>k[2]).filter((k,i,z)=>z.findIndex(o=>o.n===k.n&&map.distance([o.y,o.x],[k.y,k.x])<700)===i).slice(0,6);
+}
+async function choose(what,q,run){                  // 후보가 여럿이면 직접 고르게 한다
+  const l=await places(q); if(!l.length) throw Error(`${what} "${q}"을(를) 못 찾았어요. 시·군 이름을 붙이거나 도로명 주소로 넣어 보세요.`);
+  if(l.length===1) return l[0];
+  say(''); $('pgo').textContent=`${what}지를 골라 주세요`;
+  return new Promise(ok=>{ $('cand').replaceChildren(...l.map(k=>{const b=document.createElement('button'), m=document.createElement('small'); b.type='button'; b.textContent=k.n; m.textContent=k.d; b.append(m); b.onclick=()=>{$('cand').replaceChildren(); if(run===asked) ok(k)}; return b})); $('cand').scrollIntoView({block:'nearest'}) });
+}
+const here=()=>new Promise((ok,no)=>{ const e=Error('내 위치를 알 수 없어요. 위치 권한을 허용하거나 출발지를 적어 주세요.');
+  navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({n:'내 위치',y:p.coords.latitude,x:p.coords.longitude,me:true}),()=>no(e),{timeout:12000,maximumAge:120000}):no(e) });
+function along(L,x,y){                              // 경로까지의 거리와, 출발부터 그 지점까지의 거리(m)
+  const kx=111320*Math.cos(y*Math.PI/180), ky=110540; let best=1/0, at=0, sum=0;
+  for(let i=1;i<L.length;i++){ const ax=(L[i-1][0]-x)*kx, ay=(L[i-1][1]-y)*ky, dx=(L[i][0]-L[i-1][0])*kx, dy=(L[i][1]-L[i-1][1])*ky, l2=dx*dx+dy*dy, len=Math.sqrt(l2), t=l2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l2)):0, d=Math.hypot(ax+t*dx,ay+t*dy);
+    if(d<best){best=d;at=sum+t*len} sum+=len }
+  return [best,at];
+}
+async function findTrip(a,b){
+  const j=await getj(`https://router.project-osrm.org/route/v1/driving/${a.x},${a.y};${b.x},${b.y}?overview=full&geometries=geojson`,20000).catch(()=>{throw Error('경로를 계산하지 못했어요. 잠시 뒤 다시 눌러 주세요.')});
+  const r=j.routes?.[0]; if(!r) throw Error('두 곳을 잇는 자동차 길을 못 찾았어요.');
+  const L=r.geometry.coordinates, xs=L.map(p=>p[0]), ys=L.map(p=>p[1]), B=[Math.min(...xs)-.01,Math.min(...ys)-.01,Math.max(...xs)+.01,Math.max(...ys)+.01];
+  try{ await loadRoad(B.map(k=>+k.toFixed(4))) }catch(e){ throw Error(e.key?'인증키가 맞지 않아요. ⚙ 설정에서 다시 넣어 주세요.':'CCTV 목록을 못 받았어요. 잠시 뒤 다시 눌러 주세요.') }
+  const hit=[]; for(const c of cams.values()) if(c.t!=='sea'&&c.x>=B[0]&&c.x<=B[2]&&c.y>=B[1]&&c.y<=B[3]){const [d,at]=along(L,c.x,c.y); if(d<=NEAR) hit.push({c,at})}
+  hit.sort((p,q)=>p.at-q.at); return {a,b,L,km:r.distance/1000,min:r.duration/60,hit};
+}
+function mainStops(t){                              // 고르게 나눠 25곳 안팎만
+  const gap=Math.max(2000,t.km*1000/25), o=[]; for(const h of t.hit) if(!o.length||h.at-o[o.length-1].at>=gap) o.push(h); return o;
+}
+function stopCards(){ eye?.disconnect(); eye=null; for(const f of cards.values()) f(); cards.clear(); document.querySelectorAll('#stops .vid').forEach(v=>{v.className='vid';v.replaceChildren()}) }
+function drawCards(){                               // 화면에 보이는 영상만 재생한다
+  stopCards(); if(!trip) return;
+  const ls=$('every').checked?trip.hit:mainStops(trip);
+  if(+$('stops').dataset.n!==ls.length||$('stops').dataset.t!==String(trip.id)){
+    $('stops').dataset.n=ls.length; $('stops').dataset.t=trip.id;
+    $('stops').replaceChildren(...ls.map(h=>{const d=document.createElement('div'), p=document.createElement('p'), k=document.createElement('b'), v=document.createElement('div'); d.className='stop'; k.textContent=(h.at/1000).toFixed(h.at<10000?1:0)+'km'; p.append(k,h.c.n); v.className='vid'; v.cam=h.c; d.append(p,v); return d}));
+  }
+  eye=new IntersectionObserver(es=>{ for(const e of es){ const v=e.target;
+    if(e.isIntersecting&&!cards.has(v)) cards.set(v,mount(v,v.cam,{}));
+    else if(!e.isIntersecting&&cards.has(v)){cards.get(v)();cards.delete(v);v.className='vid';v.replaceChildren()} } },{root:$('road').querySelector('.sheet'),threshold:.25});
+  document.querySelectorAll('#stops .vid').forEach(v=>eye.observe(v));
+}
+function showTrip(){
+  const t=trip, h=Math.floor(t.min/60), m=Math.round(t.min%60), pt=p=>`${encodeURIComponent(p.n.replace(/[,/]/g,' '))},${p.y.toFixed(6)},${p.x.toFixed(6)}`;
+  $('rn').textContent=`${t.a.n} → ${t.b.n}`;
+  $('rt').textContent=`${Math.round(t.km)}km, 막히지 않으면 약 ${h?h+'시간 ':''}${m}분. `+(t.hit.length?'아래로 내리면 가는 순서대로 나와요. 카카오맵이 다른 길로 안내할 수도 있어요.':'이 길에는 공개된 CCTV가 없어요.');
+  $('rall').textContent=`전부 보기 (${t.hit.length}곳)`; $('every').parentElement.hidden=t.hit.length<=mainStops(t).length;
+  $('kakao').href='https://map.kakao.com/link/'+(t.a.me?`to/${pt(t.b)}`:`by/car/${pt(t.a)}/${pt(t.b)}`);
+  for(const id of [...live.keys()]) closeLive(id);
+  $('road').hidden=false; $('road').querySelector('.sheet').scrollTop=0; drawCards();
+}
+$('trip').onclick=()=>{ if(!canRoad()){ $('set').click(); $('ke').textContent='가는 길 CCTV를 보려면 인증키를 먼저 넣어 주세요.'; $('ke').hidden=false; return } trip?showTrip():plan() };
+function plan(){ asked++; say(''); $('cand').replaceChildren(); $('pgo').textContent='가는 길 CCTV 보기'; $('pgo').disabled=false; $('plan').hidden=false }
+$('again').onclick=()=>{ hide($('road')); plan() };
+$('every').onchange=()=>{ $('road').querySelector('.sheet').scrollTop=0; drawCards() };
+let fixed=null;                                     // 빠른 목적지를 눌렀을 때의 좌표
+$('quick').replaceChildren(...QUICK.map(([n,y,x])=>{const b=document.createElement('button'); b.type='button'; b.textContent=n; b.onclick=()=>{$('to').value=n;fixed={n,y,x}}; return b}));
+$('to').oninput=()=>{fixed=null};
+$('pf').onsubmit=async e=>{ e.preventDefault(); const run=++asked, f=$('from').value.trim(), t=$('to').value.trim(); $('cand').replaceChildren(); say('');
+  if(!t) return say('도착지를 적어 주세요.');
+  const step=x=>{$('pgo').textContent=x}; $('pgo').disabled=true; document.activeElement?.blur();
+  try{
+    step(f?'출발지를 찾는 중':'내 위치를 찾는 중'); const a=f?await choose('출발',f,run):await here(); if(run!==asked) return;
+    step('도착지를 찾는 중'); const b=fixed?.n===t?fixed:await choose('도착',t,run); if(run!==asked) return;
+    step('가는 길을 찾는 중'); const r=await findTrip(a,b); if(run!==asked) return;
+    trip=r; trip.id=run; $('every').checked=false; line?.remove(); line=L.polyline(r.L.map(p=>[p[1],p[0]]),{color:'#7c3aed',weight:5,opacity:.75,interactive:false}).addTo(map);
+    $('plan').hidden=true; showTrip(); map.fitBounds(line.getBounds(),{padding:[24,24],animate:false});
+  }catch(x){ if(run===asked) say(x.message) }
+  finally{ if(run===asked){ $('pgo').disabled=false; step('가는 길 CCTV 보기') } } };
+
 /* ---- 창 ---- */
 function openBig(c){ if(big) closeBig(); big={}; for(const id of [...live.keys()]) closeLive(id);
   $('vn').textContent=c.n; $('big').className=''; $('big').replaceChildren(); $('vt').textContent=c.t==='sea'?'기상청 해안 CCTV. 약 10분마다 바뀌는 사진이에요.':'국가교통정보센터 실시간 영상';
   $('view').hidden=false; big.stop=mount($('big'),c,{}); $('view').querySelector('[data-x]').focus() }
 function closeBig(){ if(!big) return; big.stop?.(); big=null; $('big').replaceChildren(); $('view').hidden=true; refresh() }
-function hide(s){ s.id==='view'?closeBig():s.hidden=true }
+function hide(s){ s.id==='view'?closeBig():s.hidden=true; if(s.id==='road'){stopCards();refresh()} }
 document.querySelectorAll('.shade').forEach(s=>s.onclick=e=>{if(e.target===s||e.target.closest('[data-x]'))hide(s)});
 addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.shade:not([hidden])').forEach(hide)});
 $('set').onclick=()=>{ $('ke').hidden=true; $('kf').hidden=LOCAL; $('kd').hidden=!key; $('key').placeholder=key?'저장됨 (바꾸려면 새 키 붙여넣기)':'인증키 붙여넣기'; $('opt').hidden=false };
@@ -212,7 +320,7 @@ $('top').onsubmit=async e=>{ e.preventDefault(); const k=$('q').value.trim(); if
   if(canRoad()&&!LOCAL&&!window.allAt){ try{await loadRoad(KOREA);window.allAt=1}catch(x){} } else if(LOCAL&&!area) await ensureRoad(true);
   const f=[...cams.values()].filter(c=>c.n.includes(k)); status(); $('fn').textContent=f.length?`"${k}" ${f.length}곳${f.length>60?' (60곳만 표시)':''}`:`"${k}" 이름의 CCTV가 없어요`;
   $('list').replaceChildren(...f.slice(0,60).map(c=>{const b=document.createElement('button'); b.textContent=c.n; b.onclick=()=>{$('find').hidden=true;map.setView([c.y,c.x],14,{animate:false});openBig(c)}; return b})); $('find').hidden=false };
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) for(const id of [...live.keys()]) closeLive(id); else later() });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){for(const id of [...live.keys()]) closeLive(id); stopCards()} else {later(); if(!$('road').hidden) drawCards()} });
 addEventListener('pageshow',e=>{if(e.persisted)later()});
 
 for(const i of ['ex','its','sea']) if(store.get('cctv.'+i)==='0') $(i).checked=false;
