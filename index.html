@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#16232b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>CCTV 지도</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;background:#16232b;color:#16232b;font:16px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid #f2a33a;outline-offset:1px}
+[hidden]{display:none!important}
+#top{display:flex;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+#q{flex:1;min-width:0;height:44px;border:0;border-radius:8px;padding:0 14px;background:#fff}
+#top button{width:44px;height:44px;border:0;border-radius:8px;background:#2b3d47;color:#fff;font-size:20px}
+#map{flex:1;min-height:0;background:#aad3df}
+#msg{padding:7px 14px 0;color:#c9d6dc;font-size:13px;min-height:26px}
+#go{display:flex;gap:8px;overflow-x:auto;padding:7px 10px calc(10px + env(safe-area-inset-bottom));scrollbar-width:none}
+#go::-webkit-scrollbar{display:none}
+#go button{flex:none;height:44px;padding:0 16px;border:0;border-radius:22px;background:#2b3d47;color:#fff}
+#go button:first-child{background:#f2a33a;color:#16232b;font-weight:700}
+.cam{background:none;border:0}
+.cam:before{content:"";position:absolute;left:-1px;bottom:0;width:2px;height:12px;background:var(--c)}
+.box{position:absolute;left:0;bottom:12px;transform:translateX(-50%);width:var(--w);background:#111;border:2px solid var(--c);border-radius:6px;overflow:hidden;box-shadow:0 2px 8px #0006}
+.box video,.leaflet-container .leaflet-marker-pane .box img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;background:#111}
+.box b{display:block;font-size:12px;font-weight:600;color:#fff;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.box i{position:absolute;left:0;right:0;top:34%;text-align:center;font:12px sans-serif;color:#dde6ea}
+.on>i{display:none}
+u{position:absolute;left:4px;top:4px;padding:1px 6px;border-radius:3px;background:#000a;color:#fff;font-size:11px;text-decoration:none}
+u.old{background:#b42318}
+.shade{position:fixed;inset:0;z-index:2000;background:#0b1419b8;display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:92dvh;overflow:auto;background:#fff;border-radius:14px 14px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+.head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.head h2{flex:1;margin:0;font-size:18px;line-height:1.35;word-break:keep-all}
+.head button{flex:none;height:44px;padding:0 16px;border:0;border-radius:8px;background:#e8eef1}
+#big{position:relative;background:#111;border-radius:8px;overflow:hidden}
+#big video,#big img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#111}
+#big i{position:absolute;left:0;right:0;top:44%;text-align:center;font-style:normal;color:#dde6ea}
+.row{display:flex;align-items:center;min-height:48px;gap:12px;border-top:1px solid #e3e9ec}
+.row span{flex:1}.row input[type=checkbox]{width:22px;height:22px}.row select{height:40px;padding:0 8px}
+.main{width:100%;height:50px;border:0;border-radius:8px;background:#0f766e;color:#fff;font-weight:700;margin-top:12px}
+#key{width:100%;height:50px;border:1px solid #9fb0b8;border-radius:8px;padding:0 12px;margin-top:6px}
+.note{font-size:14px;color:#4b5d66;margin:8px 0;word-break:keep-all}
+.err{color:#b42318;font-size:14px;margin:8px 0 0}
+#list button{display:block;width:100%;min-height:48px;text-align:left;border:0;border-top:1px solid #e3e9ec;background:none;padding:8px 2px}
+@media(min-width:700px){.shade{align-items:center;justify-content:center}.sheet{max-width:560px;border-radius:14px}}
+</style></head><body>
+<form id="top"><input id="q" type="search" enterkeyhint="search" placeholder="CCTV 이름 찾기 (예: 양양)" aria-label="CCTV 이름 찾기"><button type="button" id="set" aria-label="설정">⚙</button></form>
+<div id="map"></div>
+<div id="msg" role="status">불러오는 중이에요</div>
+<div id="go"><button data-me>내 주변</button><button data-go="37.75,129.0,8">동해안 바다</button><button data-go="38.07,128.62,12">양양</button><button data-go="38.19,128.58,12">속초</button><button data-go="37.77,128.88,12">강릉</button><button data-go="37.45,127.14,12">수도권</button><button data-go="36.2,127.8,7">전국</button></div>
+
+<div class="shade" id="view" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="vn"><div class="head"><h2 id="vn"></h2><button data-x>닫기</button></div><div id="big"></div><p class="note" id="vt"></p></div></div>
+
+<div class="shade" id="find" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fn"><div class="head"><h2 id="fn"></h2><button data-x>닫기</button></div><div id="list"></div></div></div>
+
+<div class="shade" id="opt" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="on"><div class="head"><h2 id="on">설정</h2><button data-x>닫기</button></div>
+<label class="row"><span>고속도로 <b style="color:#c2410c">●</b></span><input type="checkbox" id="ex" checked></label>
+<label class="row"><span>국도 <b style="color:#0369a1">●</b></span><input type="checkbox" id="its" checked></label>
+<label class="row"><span>바다 사진 <b style="color:#0f766e">●</b></span><input type="checkbox" id="sea" checked></label>
+<label class="row"><span>지도 위 동시 영상</span><select id="max"><option>1</option><option>2</option><option selected>4</option><option>6</option></select></label>
+<p class="note">영상은 데이터를 많이 써요. 와이파이가 아니면 1~2개로 줄이세요.</p>
+<form id="kf"><label for="key"><b>국가교통정보센터 인증키</b></label><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="인증키 붙여넣기">
+<p class="note" id="kn">이 휴대폰에만 저장돼요. 목록을 받을 때 국가교통정보센터로만 보내요.</p><p class="err" id="ke" hidden></p>
+<button class="main">저장하고 도로 CCTV 보기</button><button type="button" id="kd" class="main" style="background:#e8eef1;color:#16232b">저장된 키 지우기</button></form></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" integrity="sha384-9v3HcdYrO3D+OPDTjZ40RXocgE4GtXVCd3/mCS62JsM93JXgI1afJVuwjFvsu6ni" crossorigin="anonymous"></script>
+<script>
+const LOCAL=location.port==='8780';                 // PC 서버로 열면 키 없이 서버 목록을 쓴다
+const ITS='https://openapi.its.go.kr:9443/cctvInfo', KMA='https://marine.kma.go.kr', SEA=KMA+'/mmis_marine_api/v1/kma/obs/vs';
+const LIVE=12, DOT=10, SEAZ=8, FRESH=6e5, COLOR={ex:'#c2410c',its:'#0369a1',sea:'#0f766e'}, KOREA=[124.5,33,131.9,38.7];
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const map=L.map('map',{zoomControl:false,renderer:L.canvas({tolerance:12})}).setView([37.75,129],8);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap | 국가교통정보센터 | 기상청'}).addTo(map);
+const dots=L.layerGroup().addTo(map), live=new Map(), cams=new Map(), nopic=new Set();
+let area=null, areaAt=0, err='', big=null, me=null, timer, key=store.get('cctv.key')||'';
+const canRoad=()=>LOCAL||!!key;
+const add=c=>{const o=cams.get(c.id); o?o.u=c.u:cams.set(c.id,c)};
+
+/* ---- 목록 ---- */
+function readIts(t){                                 // 교통센터는 json 요청에도 xml로 답할 때가 있다
+  if(!t.trim().startsWith('<')) return JSON.parse(t);
+  const x=new DOMParser().parseFromString(t,'text/xml'), g=(e,k)=>e.querySelector(k)?.textContent||'';
+  return {header:{resultCode:g(x,'resultCode')},response:{data:[...x.querySelectorAll('data')].map(d=>({coordx:g(d,'coordx'),coordy:g(d,'coordy'),cctvname:g(d,'cctvname'),cctvurl:g(d,'cctvurl')}))}};
+}
+async function itsRows(type,b){
+  const p=new URLSearchParams({apiKey:key,type,cctvType:4,getType:'json',minX:b[0],minY:b[1],maxX:b[2],maxY:b[3]});
+  const r=await fetch(ITS+'?'+p), j=readIts(await r.text()), code=String(j.header?.resultCode??j.response?.resultCode??'');
+  if(r.status===401||code==='4005'){const e=Error('인증키가 맞지 않아요'); e.key=true; throw e}
+  if(!r.ok) throw Error('교통센터 오류 '+r.status);
+  const d=j.response?.data||[]; return (Array.isArray(d)?d:[d]).map(x=>({id:`${type}|${x.coordx}|${x.coordy}|${x.cctvname}`,t:type,x:+x.coordx,y:+x.coordy,n:x.cctvname||'',u:x.cctvurl||''}));
+}
+async function loadRoad(b){
+  if(LOCAL){const d=await(await fetch('/api/cctv')).json(); d.cams.filter(c=>c.t!=='sea').forEach(add); return KOREA}
+  const got=await Promise.allSettled(['ex','its'].map(t=>itsRows(t,b)));
+  const bad=got.find(g=>g.status==='rejected'), ok=got.filter(g=>g.status==='fulfilled');
+  ok.forEach(g=>g.value.filter(c=>/^https?:/.test(c.u)&&isFinite(c.x)&&isFinite(c.y)).forEach(add));
+  if(bad&&(!ok.length||bad.reason.key)) throw bad.reason;
+  err=bad?'일부 도로 목록을 못 받았어요':''; return b;
+}
+async function ensureRoad(force){
+  if(!canRoad()||map.getZoom()<DOT&&!force) return;
+  const v=map.getBounds(), n=[v.getWest(),v.getSouth(),v.getEast(),v.getNorth()];
+  if(!force&&area&&Date.now()-areaAt<FRESH&&n[0]>=area[0]&&n[1]>=area[1]&&n[2]<=area[2]&&n[3]<=area[3]) return;
+  const w=(n[2]-n[0])*.4, h=(n[3]-n[1])*.4;
+  try{ err=''; area=await loadRoad([n[0]-w,n[1]-h,n[2]+w,n[3]+h].map(k=>+k.toFixed(4))); areaAt=Date.now(); }
+  catch(e){ err=e.key?'인증키가 맞지 않아요. ⚙에서 다시 넣어 주세요':'도로 목록을 못 받았어요. 잠시 뒤 지도를 움직여 보세요'; if(e.key) throw e }
+}
+async function loadSea(){
+  try{ const j=await(await fetch(SEA+'?vs_ty_cd=cctv')).json();
+    for(const d of j.data) add({id:'sea|'+d.stn_id,t:'sea',x:+d.lon,y:+d.lat,n:'[바다] '+d.kor_nm,s:d.stn_id,e:d.eng_cd||'',u:'sea'});
+  }catch(e){ err='바다 목록을 못 받았어요' }
+}
+
+/* ---- 재생 ---- */
+const HLSJS=window.Hls&&Hls.isSupported();
+function play(v,c,hooks){                            // 아이폰은 기본 재생기, 그 외는 hls.js
+  let h=null, dead=false, tries=0;
+  const fail=async()=>{ if(dead) return; if(tries++){hooks.fail();return}
+    try{await ensureRoad(true)}catch(e){} if(!dead) start() };        // 주소가 만료되면 새로 받아 한 번 더
+  const start=()=>{
+    if(HLSJS){ if(h)h.destroy(); h=new Hls({maxBufferLength:8,backBufferLength:0,manifestLoadingMaxRetry:1});
+      h.on(Hls.Events.MANIFEST_PARSED,()=>v.play().catch(()=>{})); h.on(Hls.Events.ERROR,(_,e)=>{if(e.fatal)fail()}); h.loadSource(c.u); h.attachMedia(v) }
+    else if(v.canPlayType('application/vnd.apple.mpegurl')){ v.src=c.u; v.play().catch(()=>{}) }
+    else hooks.fail();
+  };
+  v.muted=true; v.autoplay=true; v.playsInline=true; v.setAttribute('playsinline',''); v.setAttribute('muted','');
+  v.onplaying=hooks.on; if(!HLSJS) v.onerror=fail; start();
+  return ()=>{dead=true; v.onerror=null; if(h)h.destroy(); else{v.removeAttribute('src');v.load()}};
+}
+async function photo(c,img,tm){
+  const j=await(await fetch(`${SEA}/cctv/img?`+new URLSearchParams({eng_cd:c.e,stn_id:c.s}))).json(), f=j.data?.img_file||'';
+  if(!f.startsWith('/resources/')) throw 0;
+  await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=KMA+f});
+  const t=(f.match(/20\d{10}/g)||[]).pop(); if(!t){tm.textContent='시각 모름';tm.className='old';return}
+  const at=new Date(+t.slice(0,4),t.slice(4,6)-1,+t.slice(6,8),+t.slice(8,10),+t.slice(10,12)), old=Date.now()-at>36e5;
+  tm.className=old?'old':''; tm.textContent=(old?`${at.getMonth()+1}/${at.getDate()} `:'')+`${t.slice(8,10)}:${t.slice(10,12)} 사진`;
+}
+function mount(host,c,hooks){                        // 지도 위 작은 창과 크게 보기가 함께 쓴다
+  const sea=c.t==='sea', v=document.createElement(sea?'img':'video'), s=document.createElement('i'); s.textContent='연결 중'; host.append(v,s);
+  const on=()=>{host.classList.add('on');hooks.on?.()}, fail=()=>{host.classList.remove('on');s.textContent=sea?'지금 사진이 없어요':'지금 영상이 안 나와요';hooks.fail?.()};
+  if(!sea) return play(v,c,{on,fail});
+  v.alt=c.n; const tm=document.createElement('u'); host.append(tm);
+  let shown=false; const go=()=>photo(c,v,tm).then(()=>{shown=true;on()}).catch(()=>{if(!shown)fail()}); go(); const k=setInterval(go,3e5); return ()=>clearInterval(k);
+}
+
+/* ---- 지도 ---- */
+const shown=()=>[...cams.values()].filter(c=>$(c.t).checked);
+function drawDots(){
+  dots.clearLayers(); const z=map.getZoom(), B=map.getBounds().pad(.3);
+  for(const c of shown()) if((c.t==='sea'||z>=DOT)&&B.contains([c.y,c.x]))
+    L.circleMarker([c.y,c.x],{radius:6,weight:1.5,color:'#fff',fillColor:COLOR[c.t],fillOpacity:.95}).on('click',()=>openBig(c)).addTo(dots);
+}
+function openLive(c,w){
+  const box=document.createElement('div'); box.className='box';
+  const m=L.marker([c.y,c.x],{icon:L.divIcon({className:'cam',html:box,iconSize:[0,0]}),alt:c.n}).addTo(map);
+  m.getElement().style.setProperty('--c',COLOR[c.t]); m.getElement().style.setProperty('--w',w+'px');
+  const o={m,box}; live.set(c.id,o); box.onclick=e=>{e.stopPropagation();openBig(c)};
+  o.stop=mount(box,c,{on:status,fail(){ if(c.t==='sea'){nopic.add(c.id);later()} status() }});
+  const b=document.createElement('b'); b.textContent=c.n; box.append(b);
+}
+function closeLive(id){const o=live.get(id); o.stop(); o.m.remove(); live.delete(id)}
+function refresh(){
+  drawDots(); const z=map.getZoom(), W=map.getSize().x, w=Math.round(z>=LIVE?Math.min(200,W*.44):Math.min(120,W*.3)), h=w*.75+34, pick=new Map();
+  if(!big&&!document.hidden&&z>=SEAZ){
+    const B=map.getBounds(), mid=map.getSize().divideBy(2), max=+$('max').value, used=[];
+    const ls=shown().filter(c=>(c.t==='sea'||z>=LIVE)&&!nopic.has(c.id)&&B.contains([c.y,c.x])).map(c=>{const p=map.latLngToContainerPoint([c.y,c.x]);return{c,p,d:p.distanceTo(mid)-(live.has(c.id)?80:0)-(c.t==='sea'?150:0)+(p.y<h*.6?300:0)}}).sort((a,b)=>a.d-b.d);
+    for(const {c,p} of ls){ if(pick.size>=max) break;
+      if(used.some(k=>Math.abs(k.x-p.x)<w+4&&Math.abs(k.y-p.y)<h+4)) continue; used.push(p); pick.set(c.id,c) }
+  }
+  for(const id of [...live.keys()]) if(!pick.has(id)) closeLive(id);
+  for(const [id,c] of pick) live.has(id)?live.get(id).m.getElement().style.setProperty('--w',w+'px'):openLive(c,w);
+  status();
+}
+function status(){
+  if(document.hidden) return;                       // 화면이 가려져 멈춘 동안은 안내를 바꾸지 않는다
+  const on=[...live.values()].filter(o=>o.box.classList.contains('on')).length, z=map.getZoom();
+  $('msg').textContent=err||(!canRoad()&&z>=DOT?'도로 CCTV를 보려면 ⚙에서 인증키를 넣어 주세요'
+    :live.size?`${live.size}곳 중 ${on}곳 나오는 중. 누르면 크게 보여요`:z<LIVE?'지도를 확대하면 도로 영상이 나와요':'이 화면에는 CCTV가 없어요');
+}
+async function update(){ try{await ensureRoad()}catch(e){} refresh() }
+function later(){clearTimeout(timer);timer=setTimeout(update,350)}
+map.on('moveend',later);
+
+/* ---- 창 ---- */
+function openBig(c){ if(big) closeBig(); big={}; for(const id of [...live.keys()]) closeLive(id);
+  $('vn').textContent=c.n; $('big').className=''; $('big').replaceChildren(); $('vt').textContent=c.t==='sea'?'기상청 해안 CCTV. 약 10분마다 바뀌는 사진이에요.':'국가교통정보센터 실시간 영상';
+  $('view').hidden=false; big.stop=mount($('big'),c,{}); $('view').querySelector('[data-x]').focus() }
+function closeBig(){ if(!big) return; big.stop?.(); big=null; $('big').replaceChildren(); $('view').hidden=true; refresh() }
+function hide(s){ s.id==='view'?closeBig():s.hidden=true }
+document.querySelectorAll('.shade').forEach(s=>s.onclick=e=>{if(e.target===s||e.target.closest('[data-x]'))hide(s)});
+addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.shade:not([hidden])').forEach(hide)});
+$('set').onclick=()=>{ $('ke').hidden=true; $('kf').hidden=LOCAL; $('kd').hidden=!key; $('key').placeholder=key?'저장됨 (바꾸려면 새 키 붙여넣기)':'인증키 붙여넣기'; $('opt').hidden=false };
+$('kf').onsubmit=async e=>{ e.preventDefault(); const v=$('key').value.trim(), was=key; if(!v){$('ke').textContent='인증키를 붙여넣어 주세요.';$('ke').hidden=false;return}
+  key=v; try{ const rs=await itsRows('ex',[126.8,37.3,127.3,37.7]); rs.forEach(add); store.set('cctv.key',v); $('key').value=''; $('opt').hidden=true; area=null; update() }
+  catch(x){ key=was; $('ke').textContent=x.key?'인증키가 맞지 않아요. 빠진 글자가 없는지 확인해 주세요.':'교통센터에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'; $('ke').hidden=false } };
+$('kd').onclick=()=>{ key=''; store.set('cctv.key',null); area=null; for(const [id,c] of cams) if(c.t!=='sea') cams.delete(id); $('opt').hidden=true; refresh() };
+['ex','its','sea'].forEach(i=>$(i).onchange=()=>{store.set('cctv.'+i,$(i).checked?'1':'0');refresh()});
+$('max').onchange=()=>{store.set('cctv.max',$('max').value);refresh()};
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const[a,o,z]=b.dataset.go.split(',').map(Number);map.setView([a,o],z)});
+document.querySelector('[data-me]').onclick=()=>{ $('msg').textContent='내 위치를 찾는 중이에요';
+  if(!navigator.geolocation){$('msg').textContent='이 휴대폰에서는 위치를 쓸 수 없어요';return}
+  navigator.geolocation.getCurrentPosition(p=>{const a=[p.coords.latitude,p.coords.longitude]; me?me.setLatLng(a):me=L.circleMarker(a,{radius:9,weight:3,color:'#fff',fillColor:'#2563eb',fillOpacity:1,interactive:false}).addTo(map); map.setView(a,13)},
+    ()=>{$('msg').textContent='위치 권한을 허용해야 내 주변을 볼 수 있어요'},{timeout:1e4,maximumAge:6e4}) };
+$('top').onsubmit=async e=>{ e.preventDefault(); const k=$('q').value.trim(); if(!k) return; $('q').blur(); $('msg').textContent='찾는 중이에요';
+  if(canRoad()&&!LOCAL&&!window.allAt){ try{await loadRoad(KOREA);window.allAt=1}catch(x){} } else if(LOCAL&&!area) await ensureRoad(true);
+  const f=[...cams.values()].filter(c=>c.n.includes(k)); status(); $('fn').textContent=f.length?`"${k}" ${f.length}곳${f.length>60?' (60곳만 표시)':''}`:`"${k}" 이름의 CCTV가 없어요`;
+  $('list').replaceChildren(...f.slice(0,60).map(c=>{const b=document.createElement('button'); b.textContent=c.n; b.onclick=()=>{$('find').hidden=true;map.setView([c.y,c.x],14,{animate:false});openBig(c)}; return b})); $('find').hidden=false };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) for(const id of [...live.keys()]) closeLive(id); else later() });
+addEventListener('pageshow',e=>{if(e.persisted)later()});
+
+for(const i of ['ex','its','sea']) if(store.get('cctv.'+i)==='0') $(i).checked=false;
+if(store.get('cctv.max')) $('max').value=store.get('cctv.max');
+loadSea().then(update);
+</script></body></html>
