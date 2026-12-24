@@ -97,15 +97,17 @@ u.old{background:#b42318}
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js" integrity="sha384-9v3HcdYrO3D+OPDTjZ40RXocgE4GtXVCd3/mCS62JsM93JXgI1afJVuwjFvsu6ni" crossorigin="anonymous"></script>
 <script>
 const LOCAL=location.port==='8780';                 // PC 서버로 열면 키 없이 서버 목록을 쓴다
+const RELAY='';                                     // 공용 서버 주소. 채우면 누구나 인증키 없이 쓴다
+const SHARE=/\.vercel\.app$/.test(location.hostname)||location.port==='8781'?'/api/cctv':RELAY, VID='https://cctvsec.ktict.co.kr/';
 const ITS='https://openapi.its.go.kr:9443/cctvInfo', KMA='https://marine.kma.go.kr', SEA=KMA+'/mmis_marine_api/v1/kma/obs/vs';
-const LIVE=12, DOT=10, SEAZ=8, FRESH=6e5, COLOR={ex:'#c2410c',its:'#0369a1',sea:'#0f766e'}, KOREA=[124.5,33,131.9,38.7];
+const LIVE=12, DOT=10, SEAZ=8, FRESH=SHARE?18e5:6e5, COLOR={ex:'#c2410c',its:'#0369a1',sea:'#0f766e'}, KOREA=[124.5,33,131.9,38.7];
 const $=id=>document.getElementById(id);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
 const map=L.map('map',{zoomControl:false,renderer:L.canvas({tolerance:12})}).setView([37.75,129],8);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap | 국가교통정보센터 | 기상청'}).addTo(map);
 const dots=L.layerGroup().addTo(map), live=new Map(), cams=new Map(), nopic=new Set();
 let area=null, areaAt=0, err='', big=null, me=null, timer, key=store.get('cctv.key')||'';
-const canRoad=()=>LOCAL||!!key;
+const canRoad=()=>LOCAL||!!SHARE||!!key;
 const add=c=>{const o=cams.get(c.id); o?o.u=c.u:cams.set(c.id,c)};
 
 /* ---- 목록 ---- */
@@ -121,7 +123,14 @@ async function itsRows(type,b){
   if(!r.ok) throw Error('교통센터 오류 '+r.status);
   const d=j.response?.data||[]; return (Array.isArray(d)?d:[d]).map(x=>({id:`${type}|${x.coordx}|${x.coordy}|${x.cctvname}`,t:type,x:+x.coordx,y:+x.coordy,n:x.cctvname||'',u:x.cctvurl||''}));
 }
+let shareAt=0, shareJob=null;
+function loadShare(){                                // 전국 목록을 한 번에 받는다. 동시에 여러 번 불러도 한 번만 받는다
+  if(Date.now()-shareAt<6e4) return Promise.resolve();
+  return shareJob||=(async()=>{ const r=await fetch(SHARE); if(!r.ok) throw Error('목록 서버 오류 '+r.status);
+    for(const [t,x,y,n,u] of (await r.json()).c) add({id:`${t}|${x}|${y}|${n}`,t,x,y,n,u:VID+u}); shareAt=Date.now() })().finally(()=>{shareJob=null});
+}
 async function loadRoad(b){
+  if(SHARE) try{ await loadShare(); err=''; return KOREA }catch(e){ if(!key) throw e }      // 서버가 안 되면 이 휴대폰에 저장된 키로
   if(LOCAL){const d=await(await fetch('/api/cctv')).json(); d.cams.filter(c=>c.t!=='sea').forEach(add); return KOREA}
   const got=await Promise.allSettled(['ex','its'].map(t=>itsRows(t,b)));
   const bad=got.find(g=>g.status==='rejected'), ok=got.filter(g=>g.status==='fulfilled');
@@ -304,7 +313,7 @@ function closeBig(){ if(!big) return; big.stop?.(); big=null; $('big').replaceCh
 function hide(s){ s.id==='view'?closeBig():s.hidden=true; if(s.id==='road'){stopCards();refresh()} }
 document.querySelectorAll('.shade').forEach(s=>s.onclick=e=>{if(e.target===s||e.target.closest('[data-x]'))hide(s)});
 addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.shade:not([hidden])').forEach(hide)});
-$('set').onclick=()=>{ $('ke').hidden=true; $('kf').hidden=LOCAL; $('kd').hidden=!key; $('key').placeholder=key?'저장됨 (바꾸려면 새 키 붙여넣기)':'인증키 붙여넣기'; $('opt').hidden=false };
+$('set').onclick=()=>{ $('ke').hidden=true; $('kf').hidden=LOCAL||!!SHARE; $('kd').hidden=!key; $('key').placeholder=key?'저장됨 (바꾸려면 새 키 붙여넣기)':'인증키 붙여넣기'; $('opt').hidden=false };
 $('kf').onsubmit=async e=>{ e.preventDefault(); const v=$('key').value.trim(), was=key; if(!v){$('ke').textContent='인증키를 붙여넣어 주세요.';$('ke').hidden=false;return}
   key=v; try{ const rs=await itsRows('ex',[126.8,37.3,127.3,37.7]); rs.forEach(add); store.set('cctv.key',v); $('key').value=''; $('opt').hidden=true; area=null; update() }
   catch(x){ key=was; $('ke').textContent=x.key?'인증키가 맞지 않아요. 빠진 글자가 없는지 확인해 주세요.':'교통센터에 연결하지 못했어요. 잠시 뒤 다시 눌러 주세요.'; $('ke').hidden=false } };
