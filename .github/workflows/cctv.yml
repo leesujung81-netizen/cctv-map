@@ -1,0 +1,48 @@
+name: CCTV 목록 갱신과 배포
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '4,19,34,49 * * * *'
+    - cron: '25 3 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: mkdir -p _site && cp index.html _site/ && python3 tools/fetch.py _site/data
+        env:
+          ITS_KEY: ${{ secrets.ITS_KEY }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: go
+        uses: actions/deploy-pages@v5
+  # 60일 동안 변화가 없으면 GitHub이 예약을 끄므로, 30일이 지나면 빈 기록을 하나 남긴다
+  keepalive:
+    if: github.event.schedule == '25 3 * * 1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          if [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -gt 2592000 ]; then
+            git config user.name github-actions
+            git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+            git commit --allow-empty -m "예약 유지"
+            git push
+          fi
